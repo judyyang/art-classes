@@ -29,6 +29,8 @@ h2{font-size:17px;margin:0 0 10px;font-weight:600}
 @media(max-width:780px){.grid{grid-template-columns:minmax(0,1fr)}}
 .art{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px}
 .art svg{display:block;width:100%;height:auto;aspect-ratio:1}
+.art:fullscreen{display:flex;align-items:center;justify-content:center;border:0;border-radius:0;padding:0;background:#000}
+.art:fullscreen svg{width:min(100vw,100vh);height:min(100vw,100vh)}
 .under{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
 .panel{display:grid;gap:22px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -58,7 +60,9 @@ button:hover,.seg label:hover{border-color:var(--mute)}
       <div class="art"><svg id="art" viewBox="0 0 600 600" role="img" aria-label="Striped square with a tessellated ginkgo leaf pattern"></svg></div>
       <div class="under">
         <button id="gray" aria-pressed="false">Show luminance only</button>
-        <button id="copy">Copy SVG</button>
+        <button id="dlsvg">Download SVG</button>
+        <button id="dlpng">Download PNG</button>
+        <button id="full">View full screen</button>
         <span id="msg" class="note" aria-live="polite"></span>
       </div>
     </div>
@@ -344,14 +348,33 @@ $('blend').addEventListener('input', e => { state.blend = +e.target.value; $('bl
 $('size').addEventListener('input', e => { state.size = +e.target.value; $('sizeO').textContent = state.size.toFixed(2) + '×'; render(); });
 $('lw').addEventListener('input', e => { state.lw = +e.target.value; $('lwO').textContent = state.lw.toFixed(1); render(); });
 $('gray').addEventListener('click', e => { state.gray = !state.gray; e.currentTarget.setAttribute('aria-pressed', state.gray); e.currentTarget.textContent = state.gray ? 'Show colors' : 'Show luminance only'; render(); });
-$('copy').addEventListener('click', async () => {
-  const msg = $('msg');
-  try { await navigator.clipboard.writeText(last); msg.textContent = 'SVG copied. Paste into a .svg file or Illustrator.'; }
-  catch (e) {
-    const t = document.createElement('textarea'); t.value = last; document.body.appendChild(t); t.select();
-    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
-    t.remove(); msg.textContent = ok ? 'SVG copied.' : 'Copy was blocked by the browser.';
-  }
+function save(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const fileBase = () => 'vibrating-ginkgo-' + state.main.slice(1).toLowerCase();
+$('dlsvg').addEventListener('click', () => {
+  save(new Blob([last], { type: 'image/svg+xml' }), fileBase() + '.svg');
+  $('msg').textContent = 'SVG downloaded.';
+});
+$('dlpng').addEventListener('click', () => {
+  const msg = $('msg'), N = 2400, img = new Image();
+  const url = URL.createObjectURL(new Blob([last], { type: 'image/svg+xml' }));
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = N;
+    cv.getContext('2d').drawImage(img, 0, 0, N, N);
+    URL.revokeObjectURL(url);
+    cv.toBlob(b => { if (b) { save(b, fileBase() + '.png'); msg.textContent = `PNG downloaded (${N}×${N}).`; } else msg.textContent = 'PNG export failed.'; }, 'image/png');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); msg.textContent = 'PNG export failed.'; };
+  img.src = url;
+});
+$('full').addEventListener('click', () => {
+  const el = document.querySelector('.art');
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req) req.call(el); else $('msg').textContent = 'Full screen is not supported in this browser.';
 });
 
 // restore
