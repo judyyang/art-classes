@@ -59,7 +59,6 @@ button:hover,.seg label:hover{border-color:var(--mute)}
     <div>
       <div class="art"><svg id="art" viewBox="0 0 600 600" role="img" aria-label="Striped square with a tessellated ginkgo leaf pattern"></svg></div>
       <div class="under">
-        <button id="gray" aria-pressed="false">Show luminance only</button>
         <button id="dlsvg">Download SVG</button>
         <button id="dlpng">Download PNG</button>
         <button id="full">View full screen</button>
@@ -139,7 +138,7 @@ button:hover,.seg label:hover{border-color:var(--mute)}
   <div class="pal" id="pal"></div>
   <div class="how" style="margin-top:22px">
     <p><b style="color:var(--ink)">How it's calculated.</b> The main hue is converted to a position on the red–yellow–blue painter's wheel. Its complement is the point 180° across, drawn as a fully saturated pure hue. The middle stripe is the main color's neighbor 30° along the same wheel.</p>
-    <p>Each color keeps its hue and saturation, and only its lightness changes, until its relative luminance (WCAG formula) matches the target. Gray is the neutral at that luminance. The blends interleave thin ribbons of the two colors rather than mixing them, because a mixed in-between color would come out darker and break the equal luminance. "Show luminance only" replaces every color with its luminance gray. If the square goes flat, the values match.</p>
+    <p>Each color keeps its hue and saturation, and only its lightness changes, until its relative luminance (WCAG formula) matches the target. Gray is the neutral at that luminance. The blends interleave thin ribbons of the two colors rather than mixing them, because a mixed in-between color would come out darker and break the equal luminance.</p>
   </div>
 </section>
 
@@ -269,7 +268,7 @@ function ground(cMain, cAna, cGray) {
 }
 
 // ---- state & render ----
-const state = { main: '#259237', basis: 'min', side: -1, size: 1, lw: 2.6, gray: false, style: 'drawn', lobe: 0.085, wave: 0, wavy: 1, blend: 0.45 };
+const state = { main: '#259237', basis: 'min', side: -1, size: 1, lw: 2.6, style: 'drawn', lobe: 0.085, wave: 0, wavy: 1, blend: 0.45 };
 let last = '';
 
 function palette() {
@@ -290,7 +289,7 @@ function palette() {
 }
 
 function svg(p, forCopy) {
-  const c = k => rgb2hex(state.gray && !forCopy ? grayFor(lum(p[k])) : p[k]);
+  const c = k => rgb2hex(p[k]);
   const sc = state.size, sw = f(state.lw / sc), vw = f(state.lw * 0.55 / sc);
   const L = leafSet(state.lobe, state.wave), D = state.style === 'drawn' ? drawnLayer(c('leaf')) : { defs: '', layer: '' };
   const head = forCopy ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">` : '';
@@ -347,7 +346,6 @@ $('wavy').addEventListener('input', e => { state.wavy = +e.target.value; $('wavy
 $('blend').addEventListener('input', e => { state.blend = +e.target.value; $('blendO').textContent = Math.round(state.blend * 100) + '%'; render(); });
 $('size').addEventListener('input', e => { state.size = +e.target.value; $('sizeO').textContent = state.size.toFixed(2) + '×'; render(); });
 $('lw').addEventListener('input', e => { state.lw = +e.target.value; $('lwO').textContent = state.lw.toFixed(1); render(); });
-$('gray').addEventListener('click', e => { state.gray = !state.gray; e.currentTarget.setAttribute('aria-pressed', state.gray); e.currentTarget.textContent = state.gray ? 'Show colors' : 'Show luminance only'; render(); });
 function save(blob, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
@@ -381,7 +379,7 @@ $('full').addEventListener('click', () => {
 try {
   const s = JSON.parse(localStorage.getItem('vib-ginkgo5') || 'null');
   if (s) {
-    Object.assign(state, s, { gray: false });
+    Object.assign(state, s); delete state.gray;
     $('b-' + (['min', 'comp', 'main'].includes(state.basis) ? state.basis : 'min')).checked = true;
     $(state.side === 1 ? 's-b' : 's-a').checked = true;
     $('size').value = state.size; $('sizeO').textContent = (+state.size).toFixed(2) + '×';
