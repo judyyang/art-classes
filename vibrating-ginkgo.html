@@ -95,22 +95,6 @@ button:hover,.seg label:hover{border-color:var(--mute)}
       </div>
 
       <div>
-        <h2>Leaves</h2>
-        <div class="seg">
-          <input type="radio" name="style" id="st-drawn" value="drawn" checked><label for="st-drawn">Drawn ginkgo (from your art)</label>
-          <input type="radio" name="style" id="st-geo" value="geo"><label for="st-geo">Geometric tessellation</label>
-        </div>
-        <p class="note">Drawn: two leaves from your line-art file, set in overlapping rows like fish scales, with each row in front of the one above. Geometric: one fan shape that fills the plane exactly.</p>
-      </div>
-
-      <div id="geoCtl">
-        <h2>Geometric ginkgo shape</h2>
-        <div class="slide"><label for="lobe">Lobes</label><input type="range" id="lobe" min="0" max="0.12" step="0.005" value="0.085"><output id="lobeO">0.085</output></div>
-        <div class="slide"><label for="wave">Wavy margin</label><input type="range" id="wave" min="0" max="0.04" step="0.0025" value="0"><output id="waveO">0.000</output></div>
-        <p class="note">Every leaf is the same fan. Its top edge is also the curved sides of the two leaves above it, so the leaves fill the plane with no gaps, and each stem slips into the cleft of the leaf below.</p>
-      </div>
-
-      <div>
         <h2>Pattern</h2>
         <div class="slide"><label for="wavy">Stripe waves</label><input type="range" id="wavy" min="0" max="2" step="0.05" value="1"><output id="wavyO">1.00</output></div>
         <div class="slide"><label for="blend">Blend width</label><input type="range" id="blend" min="0.1" max="0.9" step="0.05" value="0.45"><output id="blendO">45%</output></div>
@@ -185,52 +169,7 @@ function matchL(h, s, target) {
 }
 const grayFor = t => { const v = enc(t); return [v, v, v]; };
 
-// ---- ginkgo geometry ----
-// Fish-scale (seigaiha) lattice: cell centres at (2R·i + R·(j odd), R·j). Every boundary in the tiling is a
-// translate of one cell curve: the top margin of a leaf. Below its two ends it becomes the concave sides of the
-// leaves in the row above, so each leaf is a fan narrowing to a point, i.e. a ginkgo.
-// The point of every leaf continues as a stem line running into the cleft of the leaf two rows below.
-const R = 40, S = 0, DEPTH = 13;             // fan radius, stem width (a single line), how far a stem cuts into the cleft
 const f = v => +v.toFixed(2);
-const Q = Math.sqrt(2 * R * S - S * S);       // height where a stem slot meets the margins beside it
-const PO = Math.acos(Q / R), PI_ = Math.asin(S / R);   // outer / inner end angles of each half-margin
-function margin(sign, lobe, wave, n = 60) {
-  const pts = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, phi = PI_ + (PO - PI_) * t;      // from the cleft out to the side
-    const r = R * (1 + lobe * Math.sin(Math.PI * t) + wave * Math.sin(4 * Math.PI * t) * Math.sin(Math.PI * t));
-    pts.push([sign * r * Math.sin(phi), -r * Math.cos(phi)]);
-  }
-  return pts;
-}
-function cellPaths(lobe, wave) {
-  const toD = pts => 'M' + pts.map(([x, y]) => f(x) + ',' + f(y)).join(' L');
-  const L = margin(-1, lobe, wave), Rt = margin(1, lobe, wave);
-  // stem of the leaf two rows up: starts at its point (y = -R - Q), cuts down into this leaf's cleft
-  const top = -R - Q, bot = -R + DEPTH;
-  const stem = `M0,${f(top)} L0,${f(bot)}`;
-  // veins fan out from the base (just above where this leaf's own stem enters)
-  const ox = 0, oy = R - Q + 4;
-  const inside = (x, y) => Math.hypot(x, y) < R * 0.88 && Math.hypot(x - R, y - R) > R + 2.5 && Math.hypot(x + R, y - R) > R + 2.5 && !(Math.abs(x) < S + 3 && y < bot + 3);
-  let v = '';
-  for (const deg of [-64, -54, -44, -34, -24, -14, -5, 5, 14, 24, 34, 44, 54, 64]) {
-    const a = deg * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a);
-    let len = 0, start = null;
-    for (let d = 0; d < 2 * R; d += 0.5) {
-      const x = ox + dx * d, y = oy + dy * d;
-      if (inside(x, y)) { if (start === null) start = d; len = d; } else if (start !== null) break;
-    }
-    if (start !== null && len - start > 8) v += ` M${f(ox + dx * (start + 2))},${f(oy + dy * (start + 2))} L${f(ox + dx * len)},${f(oy + dy * len)}`;
-  }
-  return { margin: toD(L.reverse()) + ' ' + toD(Rt), stem, veins: v.trim() };
-}
-function leafSet(lobe, wave) {
-  const c = cellPaths(lobe, wave), uses = [];
-  for (let j = -2; j <= 3; j++) for (let i = -1; i <= 1; i++)
-    uses.push(`<use href="#gk" x="${i * 2 * R + (((j % 2) + 2) % 2) * R}" y="${j * R}"/>`);
-  const defs = `<g id="gk"><path d="${c.margin}"/><path d="${c.stem}"/><path class="vn" d="${c.veins}"/></g>`;
-  return { defs, uses: uses.join(''), w: 2 * R, h: 2 * R };
-}
 
 // ---- drawn ginkgo (two leaves traced from the user's line-art file) ----
 // Lines are filled outlines; 'sil' is each leaf's outer silhouette, used to hide the leaves behind it.
@@ -268,7 +207,7 @@ function ground(cMain, cAna, cGray) {
 }
 
 // ---- state & render ----
-const state = { main: '#259237', basis: 'min', side: -1, size: 1, lw: 2.6, style: 'drawn', lobe: 0.085, wave: 0, wavy: 1, blend: 0.45 };
+const state = { main: '#259237', basis: 'min', side: -1, size: 1, lw: 2.6, wavy: 1, blend: 0.45 };
 let last = '';
 
 function palette() {
@@ -290,22 +229,16 @@ function palette() {
 
 function svg(p, forCopy) {
   const c = k => rgb2hex(p[k]);
-  const sc = state.size, sw = f(state.lw / sc), vw = f(state.lw * 0.55 / sc);
-  const L = leafSet(state.lobe, state.wave), D = state.style === 'drawn' ? drawnLayer(c('leaf')) : { defs: '', layer: '' };
+  const D = drawnLayer(c('leaf'));
   const head = forCopy ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">` : '';
   return head + `<defs>
 <clipPath id="sq"><rect width="600" height="600"/></clipPath>${D.defs}
-${L.defs.replace(/class="vn"/g, `stroke-width="${vw}"`)}
-<pattern id="lv" width="${L.w}" height="${L.h}" patternUnits="userSpaceOnUse" patternTransform="scale(${sc})">
-<g fill="none" stroke="${c('leaf')}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${L.uses}</g>
-</pattern>
 </defs>
 <g clip-path="url(#sq)"><g transform="rotate(-30 300 300)">${ground(c('main'), c('ana'), c('gray'))}</g>
-${state.style === "drawn" ? D.layer : `<rect width="600" height="600" fill="url(#lv)"/>`}</g>` + (forCopy ? '</svg>' : '');
+${D.layer}</g>` + (forCopy ? '</svg>' : '');
 }
 
 function render() {
-  $('geoCtl').hidden = state.style === 'drawn';
   const p = palette();
   art.innerHTML = svg(p, false);
   last = svg(p, true);
@@ -339,9 +272,6 @@ $('pick').addEventListener('input', e => setMain(e.target.value));
 $('hex').addEventListener('input', e => { let v = e.target.value.trim(); if (v[0] !== '#') v = '#' + v; setMain(v); });
 document.querySelectorAll('input[name=basis]').forEach(r => r.addEventListener('change', e => { state.basis = e.target.value; render(); }));
 document.querySelectorAll('input[name=side]').forEach(r => r.addEventListener('change', e => { state.side = +e.target.value; render(); }));
-document.querySelectorAll('input[name=style]').forEach(r => r.addEventListener('change', e => { state.style = e.target.value; render(); }));
-$('lobe').addEventListener('input', e => { state.lobe = +e.target.value; $('lobeO').textContent = state.lobe.toFixed(3); render(); });
-$('wave').addEventListener('input', e => { state.wave = +e.target.value; $('waveO').textContent = state.wave.toFixed(3); render(); });
 $('wavy').addEventListener('input', e => { state.wavy = +e.target.value; $('wavyO').textContent = state.wavy.toFixed(2); render(); });
 $('blend').addEventListener('input', e => { state.blend = +e.target.value; $('blendO').textContent = Math.round(state.blend * 100) + '%'; render(); });
 $('size').addEventListener('input', e => { state.size = +e.target.value; $('sizeO').textContent = state.size.toFixed(2) + '×'; render(); });
@@ -379,13 +309,10 @@ $('full').addEventListener('click', () => {
 try {
   const s = JSON.parse(localStorage.getItem('vib-ginkgo5') || 'null');
   if (s) {
-    Object.assign(state, s); delete state.gray;
+    Object.assign(state, s); ['gray', 'style', 'lobe', 'wave'].forEach(k => delete state[k]);
     $('b-' + (['min', 'comp', 'main'].includes(state.basis) ? state.basis : 'min')).checked = true;
     $(state.side === 1 ? 's-b' : 's-a').checked = true;
     $('size').value = state.size; $('sizeO').textContent = (+state.size).toFixed(2) + '×';
-    $(state.style === 'geo' ? 'st-geo' : 'st-drawn').checked = true;
-    $('lobe').value = state.lobe; $('lobeO').textContent = (+state.lobe).toFixed(3);
-    $('wave').value = state.wave; $('waveO').textContent = (+state.wave).toFixed(3);
     $('wavy').value = state.wavy; $('wavyO').textContent = (+state.wavy).toFixed(2);
     $('blend').value = state.blend; $('blendO').textContent = Math.round(state.blend * 100) + '%';
     $('lw').value = state.lw; $('lwO').textContent = (+state.lw).toFixed(1);
