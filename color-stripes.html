@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Color Stripe Study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+/* A proportional color study: photo in, stripes out.
+   Neutral paper/ink so the photo's colors are the only color. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#151514);--card:light-dark(#fff,#1f1f1d);--ink:light-dark(#1b1a18,#ecebe7);--mute:light-dark(#6b6862,#a19e97);--line:light-dark(#dcd8d0,#34332f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h2{font-size:17px;margin:0 0 10px;font-weight:600}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,16px);max-width:1240px;margin:0 auto}
+.lede{color:var(--mute);margin:0 0 22px;max-width:66ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.board{background:#fbfaf7;border:1px solid var(--line);border-radius:6px;padding:clamp(14px,3vw,32px);display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,3vw,32px);align-items:center}
+.board:fullscreen{border:0;border-radius:0;align-content:center;padding:4vw}
+.board svg,.board img{display:block;width:100%;height:auto}
+.board img{box-shadow:0 1px 2px #0002}
+.drop{grid-column:1/-1;display:grid;place-items:center;text-align:center;min-height:340px;border:2px dashed #cfcac0;border-radius:6px;color:#6b6862;cursor:pointer;padding:20px}
+.drop.over,.board.over{outline:3px solid #3a7bd5;outline-offset:2px}
+.under{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.panel{display:grid;gap:22px}
+button,.seg label,.file{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+button:hover,.seg label:hover,.file:hover{border-color:var(--mute)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #3a7bd5;outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg input,.file input{position:absolute;opacity:0;pointer-events:none;width:1px}
+.seg input:checked+label{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg input:focus-visible+label,.file:focus-within{outline:3px solid #3a7bd5;outline-offset:2px}
+.slide{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:15px}
+.slide input{width:100%;accent-color:var(--ink);height:44px}
+.slide output{text-align:right;font-variant-numeric:tabular-nums}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--ink)}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+.pal{display:grid;gap:4px;font-size:14px;font-variant-numeric:tabular-nums}
+.pal div{display:grid;grid-template-columns:28px 5.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center}
+.pal i{display:block;height:22px;border-radius:3px;border:1px solid #0002}
+.pal b{display:block;height:6px;border-radius:3px;background:var(--mute)}
+.pal code{font:inherit;text-transform:uppercase}
+.pal span:last-child{text-align:right;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band">
+  <h1>Color stripe study</h1>
+  <p class="lede">Upload a photo. Its pixels are grouped into a handful of main colors (k-means clustering in CIELAB, the color space closest to how we see), and each color becomes a stripe whose width matches how much of the photo it covers.</p>
+
+  <div class="grid">
+    <div>
+      <div class="board" id="board">
+        <label class="drop" id="drop" for="file">
+          <span><strong>Drop a photo here</strong><br>or click to choose one</span>
+        </label>
+      </div>
+      <div class="under">
+        <label class="file">Choose photo<input type="file" id="file" accept="image/*"></label>
+        <button id="dlsvg" disabled>Download SVG</button>
+        <button id="dlpng" disabled>Download PNG</button>
+        <button id="full" disabled>View full screen</button>
+        <span id="msg" class="note" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div>
+        <div class="slide"><label for="k">Colors</label><input type="range" id="k" min="3" max="16" step="1" value="9"><output id="kO">9</output></div>
+        <div class="slide"><label for="boost">Boost small colors</label><input type="range" id="boost" min="0" max="1" step="0.05" value="0.35"><output id="boostO">35%</output></div>
+        <p class="note">At 0% widths are true to the photo. Raising it lets small accents (like the blue of a peacock's eye spots) show up as visible stripes.</p>
+      </div>
+
+      <div>
+        <h2>Order</h2>
+        <div class="seg">
+          <input type="radio" name="order" id="o-mirror" value="mirror" checked><label for="o-mirror">Mirrored</label>
+          <input type="radio" name="order" id="o-light" value="light"><label for="o-light">Light → dark</label>
+          <input type="radio" name="order" id="o-hue" value="hue"><label for="o-hue">By hue</label>
+          <input type="radio" name="order" id="o-size" value="size"><label for="o-size">Biggest first</label>
+        </div>
+        <p class="note">Mirrored puts the biggest color in the middle and repeats the rest on both sides, like a woven blanket.</p>
+      </div>
+
+      <div>
+        <h2>Stripes</h2>
+        <div class="seg" style="margin-bottom:8px">
+          <input type="radio" name="dir" id="d-h" value="h" checked><label for="d-h">Horizontal</label>
+          <input type="radio" name="dir" id="d-v" value="v"><label for="d-v">Vertical</label>
+        </div>
+        <div class="slide"><label for="split">Split each color</label><input type="range" id="split" min="1" max="4" step="1" value="1"><output id="splitO">1×</output></div>
+        <div class="slide"><label for="gap">Paper gaps</label><input type="range" id="gap" min="0" max="2" step="0.1" value="0.6"><output id="gapO">0.6%</output></div>
+        <label class="check"><input type="checkbox" id="paint" checked> Hand-painted edges</label>
+      </div>
+
+      <div>
+        <h2>Palette</h2>
+        <div class="pal" id="pal"><p class="note">No photo yet.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const state = { k: 9, boost: 0.35, order: 'mirror', dir: 'h', split: 1, gap: 0.6, paint: true };
+let photo = null;      // { url, w, h, lab: Float32Array, n }
+let clusters = [];     // [{ lab, rgb, hex, share }]
+let lastSvg = '', fileName = 'photo';
+
+/* ---------- color math ---------- */
+const s2l = c => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+const l2s = c => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)));
+const fLab = t => t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116;
+const fInv = t => t ** 3 > 216 / 24389 ? t ** 3 : (116 * t - 16) / (24389 / 27);
+function rgb2lab(r, g, b) {
+  r = s2l(r); g = s2l(g); b = s2l(b);
+  const x = fLab((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+  const y = fLab(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  const z = fLab((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+function lab2rgb(L, a, bb) {
+  const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - bb / 200;
+  const x = fInv(fx) * 0.95047, y = fInv(fy), z = fInv(fz) * 1.08883;
+  return [l2s(3.2406 * x - 1.5372 * y - 0.4986 * z), l2s(-0.9689 * x + 1.8758 * y + 0.0415 * z), l2s(0.0557 * x - 0.2040 * y + 1.0570 * z)];
+}
+const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+
+/* ---------- load ---------- */
+function loadFile(f) {
+  if (!f || !f.type.startsWith('image/')) { $('msg').textContent = 'That file is not an image.'; return; }
+  fileName = f.name.replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '-').toLowerCase() || 'photo';
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => {
+    const S = 220, sc = Math.min(1, S / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * sc)), h = Math.max(1, Math.round(img.naturalHeight * sc));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h);
+    const d = cx.getImageData(0, 0, w, h).data, lab = new Float32Array(w * h * 3);
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue;                 // skip transparent pixels
+      const v = rgb2lab(d[i], d[i + 1], d[i + 2]); lab[n * 3] = v[0]; lab[n * 3 + 1] = v[1]; lab[n * 3 + 2] = v[2]; n++;
+    }
+    if (photo) URL.revokeObjectURL(photo.url);
+    photo = { url, w: img.naturalWidth, h: img.naturalHeight, lab, n };
+    $('msg').textContent = '';
+    ['dlsvg', 'dlpng', 'full'].forEach(id => $(id).disabled = false);
+    cluster(); render();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); $('msg').textContent = 'Could not read that image.'; };
+  img.src = url;
+}
+
+/* ---------- k-means in Lab (seeded k-means++) ---------- */
+function rng(seed) { return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; }
+function cluster() {
+  const { lab, n } = photo, K = Math.min(state.k, n), rand = rng(7);
+  const C = [], dist = new Float32Array(n).fill(Infinity);
+  let p = Math.floor(rand() * n);
+  C.push([lab[p * 3], lab[p * 3 + 1], lab[p * 3 + 2]]);
+  while (C.length < K) {
+    const c = C[C.length - 1]; let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const dl = lab[i * 3] - c[0], da = lab[i * 3 + 1] - c[1], db = lab[i * 3 + 2] - c[2];
+      const dd = dl * dl + da * da + db * db; if (dd < dist[i]) dist[i] = dd; sum += dist[i];
+    }
+    let r = rand() * sum; p = n - 1;
+    for (let i = 0; i < n; i++) { r -= dist[i]; if (r <= 0) { p = i; break; } }
+    C.push([lab[p * 3], lab[p * 3 + 1], lab[p * 3 + 2]]);
+  }
+  const asg = new Uint8Array(n);
+  for (let it = 0; it < 30; it++) {
+    const S = C.map(() => [0, 0, 0, 0]); let moved = 0;
+    for (let i = 0; i < n; i++) {
+      const L = lab[i * 3], A = lab[i * 3 + 1], B = lab[i * 3 + 2]; let best = 0, bd = Infinity;
+      for (let j = 0; j < K; j++) { const dl = L - C[j][0], da = A - C[j][1], db = B - C[j][2], dd = dl * dl + da * da + db * db; if (dd < bd) { bd = dd; best = j; } }
+      if (asg[i] !== best) moved++;
+      asg[i] = best; const s = S[best]; s[0] += L; s[1] += A; s[2] += B; s[3]++;
+    }
+    S.forEach((s, j) => { if (s[3]) C[j] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; });
+    if (it > 0 && moved < n * 0.001) break;
+  }
+  const cnt = new Array(K).fill(0); for (let i = 0; i < n; i++) cnt[asg[i]]++;
+  clusters = C.map((lab, j) => { const rgb = lab2rgb(...lab); return { lab, rgb, hex: hex(rgb), share: cnt[j] / n }; })
+              .filter(c => c.share > 0).sort((a, b) => b.share - a.share);
+}
+
+/* ---------- layout ---------- */
+const hueOf = c => { const h = Math.atan2(c.lab[2], c.lab[1]) * 180 / Math.PI; return (h + 360 + 30) % 360; }; // start near red-purple
+const chroma = c => Math.hypot(c.lab[1], c.lab[2]);
+function sequence() {
+  // weight: share^(1-boost), then normalised
+  const p = 1 - state.boost * 0.8;
+  let items = clusters.map(c => ({ c, w: c.share ** p }));
+  const tot = items.reduce((s, x) => s + x.w, 0); items.forEach(x => x.w /= tot);
+  const byHue = (a, b) => (chroma(a.c) < 8 ? 999 : hueOf(a.c)) - (chroma(b.c) < 8 ? 999 : hueOf(b.c)) || b.c.lab[0] - a.c.lab[0];
+  let seq;
+  if (state.order === 'light') seq = items.sort((a, b) => b.c.lab[0] - a.c.lab[0]);
+  else if (state.order === 'hue') seq = items.sort(byHue);
+  else if (state.order === 'size') seq = items;
+  else {
+    // mirrored: biggest in the middle, the rest (light near center → dark at the edges) on both sides at half width
+    const [mid, ...rest] = items;
+    rest.sort((a, b) => b.c.lab[0] - a.c.lab[0]);
+    const half = rest.map(x => ({ c: x.c, w: x.w / 2 }));
+    return [...half.slice().reverse(), mid, ...half];
+  }
+  if (state.split > 1) {
+    // interleave: repeat the whole sequence `split` times at 1/split width, alternating direction
+    const out = [];
+    for (let r = 0; r < state.split; r++) { const s = r % 2 ? seq.slice().reverse() : seq; s.forEach(x => out.push({ c: x.c, w: x.w / state.split })); }
+    // merge accidental neighbours of the same color
+    return out.reduce((a, x) => { const l = a[a.length - 1]; if (l && l.c === x.c) l.w += x.w; else a.push({ ...x }); return a; }, []);
+  }
+  return seq;
+}
+
+function buildSvg() {
+  const horiz = state.dir === 'h';
+  const W = 600, H = Math.round(W * photo.h / photo.w);
+  const long = horiz ? H : W, cross = horiz ? W : H;
+  let seq = sequence();
+  if (state.order === 'mirror' && state.split > 1) {
+    const unit = seq, out = [];
+    for (let r = 0; r < state.split; r++) unit.forEach(x => out.push({ c: x.c, w: x.w / state.split }));
+    seq = out.reduce((a, x) => { const l = a[a.length - 1]; if (l && l.c === x.c) l.w += x.w; else a.push({ ...x }); return a; }, []);
+  }
+  const g = long * state.gap / 100, avail = long - g * (seq.length - 1);
+  let pos = 0, rects = '';
+  const f = v => +v.toFixed(2);
+  seq.forEach(x => {
+    const t = x.w * avail;
+    rects += horiz
+      ? `<rect x="0" y="${f(pos)}" width="${cross}" height="${f(t + (g ? 0 : 0.6))}" fill="${x.c.hex}"/>`
+      : `<rect x="${f(pos)}" y="0" width="${f(t + (g ? 0 : 0.6))}" height="${cross}" fill="${x.c.hex}"/>`;
+    pos += t + g;
+  });
+  const filt = state.paint
+    ? `<defs><filter id="paint" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.035 0.6" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="5" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.9 0.55" result="ga"/><feComposite in="ga" in2="d" operator="in" result="gi"/><feBlend in="gi" in2="d" mode="multiply"/></filter></defs>`
+    : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${seq.length} ${horiz ? 'horizontal' : 'vertical'} color stripes from the photo">${filt}<rect width="${W}" height="${H}" fill="#fbfaf7"/><g${state.paint ? ' filter="url(#paint)"' : ''}>${rects}</g></svg>`;
+}
+
+/* ---------- render ---------- */
+function render() {
+  if (!photo) return;
+  lastSvg = buildSvg();
+  $('board').innerHTML = `<div>${lastSvg}</div><img src="${photo.url}" alt="The uploaded photo">`;
+  $('pal').innerHTML = clusters.map(c => `<div><i style="background:${c.hex}"></i><code>${c.hex}</code><b style="width:${(c.share / clusters[0].share * 100).toFixed(1)}%"></b><span>${(c.share * 100).toFixed(1)}%</span></div>`).join('');
+}
+
+/* ---------- controls ---------- */
+const bindSlide = (id, key, fmt, recluster) => $(id).addEventListener('input', e => {
+  state[key] = +e.target.value; $(id + 'O').textContent = fmt(state[key]);
+  if (!photo) return; if (recluster) cluster(); render();
+});
+bindSlide('k', 'k', v => v, true);
+bindSlide('boost', 'boost', v => Math.round(v * 100) + '%');
+bindSlide('split', 'split', v => v + '×');
+bindSlide('gap', 'gap', v => v.toFixed(1) + '%');
+document.querySelectorAll('input[name=order]').forEach(r => r.addEventListener('change', e => { state.order = e.target.value; render(); }));
+document.querySelectorAll('input[name=dir]').forEach(r => r.addEventListener('change', e => { state.dir = e.target.value; render(); }));
+$('paint').addEventListener('change', e => { state.paint = e.target.checked; render(); });
+$('file').addEventListener('change', e => loadFile(e.target.files[0]));
+
+const board = $('board');
+['dragenter', 'dragover'].forEach(t => board.addEventListener(t, e => { e.preventDefault(); board.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => board.addEventListener(t, e => { e.preventDefault(); board.classList.remove('over'); }));
+board.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+window.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (f) loadFile(f); });
+
+/* ---------- export ---------- */
+function save(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('dlsvg').addEventListener('click', () => { save(new Blob([lastSvg], { type: 'image/svg+xml' }), fileName + '-stripes.svg'); $('msg').textContent = 'SVG downloaded.'; });
+$('dlpng').addEventListener('click', () => {
+  const msg = $('msg'), img = new Image(), url = URL.createObjectURL(new Blob([lastSvg], { type: 'image/svg+xml' }));
+  img.onload = () => {
+    const sc = 2400 / Math.max(img.width, img.height), cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+    cv.toBlob(b => { if (b) { save(b, fileName + '-stripes.png'); msg.textContent = `PNG downloaded (${cv.width}×${cv.height}).`; } else msg.textContent = 'PNG export failed.'; }, 'image/png');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); msg.textContent = 'PNG export failed.'; };
+  img.src = url;
+});
+$('full').addEventListener('click', () => {
+  const req = board.requestFullscreen || board.webkitRequestFullscreen;
+  if (req) req.call(board); else $('msg').textContent = 'Full screen is not supported in this browser.';
+});
+</script>
+</body>
+</html>
